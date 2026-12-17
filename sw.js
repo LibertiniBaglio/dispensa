@@ -1,5 +1,5 @@
 // Dispensa: funziona anche offline. Cambia VERSION a ogni aggiornamento.
-const VERSION = 'dispensa-v5';
+const VERSION = 'dispensa-v6';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'lib/html5-qrcode.min.js',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 

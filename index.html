@@ -113,7 +113,7 @@ body{overscroll-behavior:none}
 .desc{background:var(--cell);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;margin:6px 0 10px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .fixes{display:grid;gap:8px;margin:8px 0}
 .fix{display:flex;gap:10px;align-items:center;background:var(--cell);border-radius:12px;padding:10px 12px;font-size:14px}.fix span{flex:1}.fix .copy{margin:0;flex:none}
-.chk li{margin-bottom:8px}
+.checks li{margin-bottom:8px}
 .obnav{display:flex;align-items:center;gap:10px;margin-top:8px}.obnav .lnk{width:auto;padding:12px 6px}.obnav .big-btn{flex:1;margin:0}
 
 .ban .ic{overflow:hidden;background:none}.ban .ic svg{width:100%;height:100%}
@@ -634,7 +634,7 @@ const OB_STEPS=[
   <p class="mut">Se dopo + si apre direttamente l'elenco delle azioni vuoto, Apple Intelligence non è attiva: torna al passaggio 1.</p>`},
  {h:'Controlla cosa ha creato',
   b:`<p>Scorri le azioni del comando. Le parole possono essere un po' diverse, ma la sostanza deve essere questa:</p>
-  <ol class="sub chk">${CHECK.map(([t])=>`<li>${t}</li>`).join('')}</ol>
+  <ol class="sub checks">${CHECK.map(([t])=>`<li>${t}</li>`).join('')}</ol>
   <p>Controlla anche che il comando si chiami <b>Dispensa</b>, con la D maiuscola.</p>`},
  {h:'Correggi, se serve',
   b:`<p>Se qualcosa manca o è diverso, usa <b>Descrivi una modifica</b> in Comandi Rapidi e incolla la frase giusta. Una frase per volta, poi ricontrolla.</p>
