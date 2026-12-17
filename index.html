@@ -128,6 +128,8 @@ body{overscroll-behavior:none}
 </style>
     <div class="view" id="view"></div>
 <style>
+.remq{flex:none;display:flex;align-items:center;gap:10px;margin:0 12px 8px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--cell);box-shadow:0 2px 10px rgba(0,0,0,.12);font-size:14px}
+.remq span{flex:1}.remq .pill{margin:0}
 .tabs{flex:none;display:flex;border-top:.5px solid var(--sep);background:color-mix(in srgb,var(--cell) 92%,transparent);backdrop-filter:blur(20px);padding:6px 0 26px}
 .tabs button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:var(--mut);cursor:pointer;position:relative;padding:2px 0}
 .tabs button.on{color:var(--acc)}
@@ -135,6 +137,7 @@ body{overscroll-behavior:none}
 .tabs em{position:absolute;top:-2px;left:calc(50% + 6px);background:var(--red);color:#fff;font-style:normal;font-size:11px;font-weight:600;border-radius:9px;min-width:18px;height:18px;line-height:18px;padding:0 5px}
 .tabs{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 </style>
+    <div class="remq" id="remq" hidden><span id="remqn"></span><button class="pill" data-do="flush">Aggiorna</button></div>
     <nav class="tabs" id="tabs"></nav>
 <style>
 .dim{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .3s;z-index:10}
@@ -318,6 +321,7 @@ const $=id=>document.getElementById(id);
 const view=$('view');
 
 function tabs(){
+ {const k=remPending(),r=$('remq');if(r){r.hidden=!(S.set.rem==='on'&&k);$('remqn').textContent=k===1?'1 promemoria da aggiornare':`${k} promemoria da aggiornare`}}
  const n=attention();
  $('tabs').innerHTML=[['inv','Dispensa'],['exp','Scadenze'],['shop','Spesa'],['set','Impostazioni']].map(([k,l])=>
   `<button data-tab="${k}" class="${ui.tab===k?'on':''}">${IC[k]}${k==='exp'&&n?`<em>${n}</em>`:''}${l}</button>`).join('');
@@ -389,10 +393,11 @@ function sett(){
  <div class="hd">Promemoria di scadenza</div><div class="grp">
   ${s.rem==='on'
    ?`<div class="f"><i class="dot" style="background:#34c759"></i><span>Attivi nell'app Promemoria</span><span class="tg"><input type="checkbox" id="s-rem" checked aria-label="Promemoria attivi"><span></span></span></div>`
+   +`<div class="f"><label for="s-remauto">Aggiorna subito a ogni modifica</label><span class="tg"><input type="checkbox" id="s-remauto" ${s.remAuto?'checked':''}><span></span></span></div>`
    :`<div class="f"><i class="dot" style="background:var(--mut)"></i><span>Non configurati</span><button class="pill" data-do="onboard">Configura</button></div>`}
   <div class="f"><span>${s.before?`Avvisami ${gg(s.before)} prima`:'Il giorno della scadenza'}</span><span class="stp"><button data-st="before:-1" aria-label="Meno">−</button><button data-st="before:1" aria-label="Più">+</button></span></div>
   <div class="f"><label for="s-time">Orario dei promemoria</label><input type="time" id="s-time" value="${s.time}"></div>
- </div><div class="ft">I promemoria li crea l'app Comandi Rapidi nell'elenco «Dispensa» dell'app Promemoria: arrivano anche ad app chiusa e si aggiornano da soli quando apri, finisci o elimini un prodotto.</div>
+ </div><div class="ft">I promemoria li crea l'app Comandi Rapidi nell'elenco «Dispensa» dell'app Promemoria e arrivano anche ad app chiusa. Per aggiornarli l'iPhone passa un attimo da Comandi Rapidi: con «Aggiorna subito» spento le modifiche si accumulano e le invii tutte insieme con il pulsante «Aggiorna» in basso.</div>
  <div class="grp" style="margin-top:12px">${s.rem==='on'?`<button class="lnk" data-do="resync">Aggiorna tutti i promemoria (${S.products.filter(alertAt).length})</button>`:''}<button class="lnk" data-do="onboard">Rivedi la guida di configurazione</button></div>
  <div class="hd">Elenco scadenze</div><div class="grp">
   <div class="f"><span>«In scadenza» = entro ${gg(s.soon)}</span><span class="stp"><button data-st="soon:-1" aria-label="Meno">−</button><button data-st="soon:1" aria-label="Più">+</button></span></div>
@@ -439,13 +444,29 @@ function shortcutURL(data){return'shortcuts://run-shortcut?name=Dispensa&input=t
 function launchShortcut(url){save();setTimeout(()=>{location.href=url},msg_delay)}
 const msg_delay=700;
 const remTitle=p=>`${p.name}: ${byOpening(p)?'da consumare entro':'scade il'} ${fmtD(effExp(p)||iso(today()))}`;
-function remSync(ps,azione,msg){
+function sendShortcut(data,msg){if(msg)banner('Promemoria',msg);launchShortcut(shortcutURL(data))}
+// Le modifiche ai promemoria si accumulano e partono verso Comandi Rapidi tutte insieme,
+// con un solo passaggio dall'app (oppure subito, se attivi «Aggiorna subito»).
+const remQ=()=>S.remQ||(S.remQ={});
+const remPending=()=>Object.keys(S.remQ||{}).length;
+const remSig=p=>{const a=alertAt(p);return a?remTitle(p)+'|'+isoLocal(a):''};
+function remSync(ps,azione,msg,force){
  if(S.set.rem!=='on')return'';
- const data={elimina:ps.map(p=>p.id),crea:[]};
- if(azione==='salva')ps.forEach(p=>{const a=alertAt(p);if(a)data.crea.push({id:p.id,titolo:remTitle(p),avviso:isoLocal(a)})});
- if(msg)banner('Promemoria',msg);
- launchShortcut(shortcutURL(data));
- return data;
+ const q=remQ();let n=0;
+ ps.forEach(p=>{
+  const sig=azione==='elimina'?'':remSig(p);
+  if(!force&&p.remSig!==undefined&&p.remSig===sig)return; // nulla è cambiato: nessun passaggio da Comandi Rapidi
+  q[p.id]=sig?{titolo:remTitle(p),avviso:isoLocal(alertAt(p))}:null;p.remSig=sig;n++;
+ });
+ if(!n){save();return''}
+ if(S.set.remAuto||force)remFlush(msg);
+ else{save();if(msg)banner('Promemoria in attesa',`${msg}. Tocca «Aggiorna» in basso quando hai finito.`)}
+}
+function remFlush(msg){
+ const q=remQ(),ids=Object.keys(q);if(!ids.length)return;
+ const data={elimina:ids,crea:ids.filter(i=>q[i]).map(i=>({id:i,...q[i]}))};
+ S.remQ={};save();
+ sendShortcut(data,msg);
 }
 function remMsg(p){const a=alertAt(p);return a?`Promemoria per «${p.name}»: ${a.toLocaleDateString('it-IT',{day:'numeric',month:'short'})} alle ${pad(a.getHours())}:${pad(a.getMinutes())}`:`«${p.name}»: nessun promemoria (data già passata)`}
 function fin(id){const p=find(id);if(p){toShop(p.name,p.cat);del(id)}}
@@ -503,11 +524,13 @@ document.addEventListener('click',e=>{
  if(d==='sample'){S.products=sample().products;render(1)}
  if(d==='wipe'){if(t.dataset.sure){const keep=S.set;S=empty();S.set=keep;render(1)}else{t.dataset.sure=1;t.textContent='Tocca di nuovo per eliminare tutto'}return}
  if(d==='onboard')onboard();
- if(d==='resync'){const ps=S.products.filter(p=>effExp(p));remSync(ps,'salva',`${ps.filter(alertAt).length} promemoria aggiornati in un colpo solo`)}
+ if(d==='flush'){const k=remPending();remFlush(k===1?'1 promemoria aggiornato':`${k} promemoria aggiornati`);render(1)}
+ if(d==='resync'){const ps=S.products.filter(p=>effExp(p));remSync(ps,'salva',`${ps.filter(alertAt).length} promemoria aggiornati in un colpo solo`,true)}
 });
 view.addEventListener('input',e=>{if(e.target.id==='q'){ui.q=e.target.value;const pos=e.target.selectionStart;render(1);const q=$('q');q.focus();q.setSelectionRange(pos,pos)}});
 view.addEventListener('change',e=>{
  if(e.target.id==='s-import'){importData(e.target.files[0])}
+ if(e.target.id==='s-remauto'){S.set.remAuto=e.target.checked;save()}
  if(e.target.id==='s-rem'){S.set.rem=e.target.checked?'on':'off';render(1)}
  if(e.target.id==='s-time'){S.set.time=e.target.value;save()}
 });
@@ -680,7 +703,7 @@ function onboard(){
    $('obres').innerHTML=`<div class="okbox"><b>Hai trovato «Dispensa funziona» nei Promemoria?</b>
     <button class="big-btn" data-x="ok">Sì, attiva i promemoria${n?` per ${n} prodotti`:''}</button>
     <button class="lnk center" data-x="go" data-i="4">No, ricontrolliamo il comando</button></div>`}
-  if(x==='ok'){S.set.rem='on';const ps=S.products.filter(p=>effExp(p));remSync(ps,'salva',`${ps.filter(alertAt).length} promemoria creati nell'elenco Dispensa`);closeSheet();ui.tab='set';render()}
+  if(x==='ok'){S.set.rem='on';const ps=S.products.filter(p=>effExp(p));S.remQ={};remSync(ps,'salva',`${ps.filter(alertAt).length} promemoria creati nell'elenco Dispensa`,true);closeSheet();ui.tab='set';render()}
  };
 }
 
