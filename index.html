@@ -625,7 +625,7 @@ function form(p,pre={},onSaved){
 }
 
 // ---------- Notifiche di scadenza (Web Push tramite il server Cloudflare) ----------
-const PUSH_DEFAULT='';
+const PUSH_DEFAULT='https://dispensa.gabriele-mr-ga.workers.dev';
 const pushServer=()=>(S.set.server||PUSH_DEFAULT).trim().replace(/\/+$/,'');
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const ub64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),o=new Uint8Array(b.length);for(let i=0;i<b.length;i++)o[i]=b.charCodeAt(i);return o};
