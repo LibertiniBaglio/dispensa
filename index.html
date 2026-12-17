@@ -386,15 +386,18 @@ function shop(){
 function sett(){
  const s=S.set,n=k=>S.products.filter(p=>p.loc===k).length;
  return `<div class="nav"></div><h1 class="big">Impostazioni</h1>
- <div class="hd">Promemoria di scadenza</div><div class="grp">
-  ${s.rem==='on'
-   ?`<div class="f"><i class="dot" style="background:#34c759"></i><span>Attivi nell'app Promemoria</span><span class="tg"><input type="checkbox" id="s-rem" checked aria-label="Promemoria attivi"><span></span></span></div>`
-   +`<div class="f"><label for="s-remauto">Aggiorna subito a ogni modifica</label><span class="tg"><input type="checkbox" id="s-remauto" ${s.remAuto?'checked':''}><span></span></span></div>`
-   :`<div class="f"><i class="dot" style="background:var(--mut)"></i><span>Non configurati</span><button class="pill" data-do="onboard">Configura</button></div>`}
-  <div class="f"><span>${s.before?`Avvisami ${gg(s.before)} prima`:'Il giorno della scadenza'}</span><span class="stp"><button data-st="before:-1" aria-label="Meno">−</button><button data-st="before:1" aria-label="Più">+</button></span></div>
-  <div class="f"><label for="s-time">Orario dei promemoria</label><input type="time" id="s-time" value="${s.time}"></div>
- </div><div class="ft">I promemoria li crea l'app Comandi Rapidi nell'elenco «Dispensa» dell'app Promemoria e arrivano anche ad app chiusa. Per aggiornarli l'iPhone passa un attimo da Comandi Rapidi: con «Aggiorna subito» spento le modifiche si accumulano e le invii tutte insieme con il pulsante «Aggiorna» in basso.</div>
- <div class="grp" style="margin-top:12px">${s.rem==='on'?`<button class="lnk" data-do="resync">Aggiorna tutti i promemoria (${S.products.filter(alertAt).length})</button>`:''}<button class="lnk" data-do="onboard">Rivedi la guida di configurazione</button></div>
+ <div class="hd">Notifiche di scadenza</div><div class="grp">
+  ${s.push==='on'
+   ?`<div class="f"><i class="dot" style="background:#34c759"></i><span>Attive</span><span class="tg"><input type="checkbox" id="s-push" checked aria-label="Notifiche attive"><span></span></span></div>`
+   :`<div class="f"><i class="dot" style="background:var(--mut)"></i><span>Non attive</span><button class="pill" data-do="onboard">Attiva</button></div>`}
+  <div class="f"><span>${s.before?`Avvisami ${gg(s.before)} prima`:'Solo il giorno della scadenza'}</span><span class="stp"><button data-st="before:-1" aria-label="Meno">−</button><button data-st="before:1" aria-label="Più">+</button></span></div>
+  <div class="f"><label for="s-time">Orario delle notifiche</label><input type="time" id="s-time" value="${s.time}"></div>
+ </div><div class="ft">Le notifiche le manda Dispensa, anche ad app chiusa: ${s.before?'una qualche giorno prima e ':''}una il giorno della scadenza. Per i prodotti aperti vale la data entro cui consumarli.</div>
+ <div class="grp" style="margin-top:12px">
+  ${s.push==='on'?'<button class="lnk" data-do="pushtest">Mandami una notifica di prova</button>':''}
+  <div class="f"><label for="s-server">Server</label><input id="s-server" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://dispensa.….workers.dev" value="${esc(s.server||PUSH_DEFAULT)}" style="text-align:right;color:var(--mut);font-size:14px"></div>
+ </div>
+ ${s.rem==='on'?`<div class="hd">Vecchio metodo: Comandi Rapidi</div><div class="grp"><button class="lnk red" data-do="remoff">Elimina i vecchi promemoria e disattiva</button></div><div class="ft">Con le notifiche attive non servono più. Si aprirà Comandi Rapidi un'ultima volta per eliminarli.</div>`:''}
  <div class="hd">Elenco scadenze</div><div class="grp">
   <div class="f"><span>«In scadenza» = entro ${gg(s.soon)}</span><span class="stp"><button data-st="soon:-1" aria-label="Meno">−</button><button data-st="soon:1" aria-label="Più">+</button></span></div>
  </div><div class="ft">Decide quali prodotti finiscono in evidenza e il numero sulla scheda Scadenze.</div>
@@ -520,6 +523,8 @@ document.addEventListener('click',e=>{
  if(d==='sample'){S.products=sample().products;render(1)}
  if(d==='wipe'){if(t.dataset.sure){const keep=S.set;S=empty();S.set=keep;render(1)}else{t.dataset.sure=1;t.textContent='Tocca di nuovo per eliminare tutto'}return}
  if(d==='onboard')onboard();
+ if(d==='pushtest'){pushTest().then(r=>banner(r.ok?'Notifica inviata':'Invio non riuscito',r.ok?'Dovrebbe arrivare tra pochi secondi.':'Controlla l\u2019indirizzo del server e riprova.')).catch(()=>banner('Invio non riuscito','Non riesco a contattare il server.'))}
+ if(d==='remoff'){remOff();render(1)}
  if(d==='flush'){const k=remPending();remFlush(k===1?'1 promemoria aggiornato':`${k} promemoria aggiornati`);render(1)}
  if(d==='resync'){const ps=S.products.filter(p=>effExp(p));remSync(ps,'salva',`${ps.filter(alertAt).length} promemoria aggiornati in un colpo solo`,true)}
 });
@@ -527,6 +532,8 @@ view.addEventListener('input',e=>{if(e.target.id==='q'){ui.q=e.target.value;cons
 view.addEventListener('change',e=>{
  if(e.target.id==='s-import'){importData(e.target.files[0])}
  if(e.target.id==='s-remauto'){S.set.remAuto=e.target.checked;save()}
+ if(e.target.id==='s-push'&&!e.target.checked){pushOff().then(()=>render(1))}
+ if(e.target.id==='s-server'){S.set.server=e.target.value.trim();save();pushSync(true).catch(()=>{})}
  if(e.target.id==='s-rem'){S.set.rem=e.target.checked?'on':'off';render(1)}
  if(e.target.id==='s-time'){S.set.time=e.target.value;save()}
 });
@@ -617,89 +624,108 @@ function form(p,pre={},onSaved){
  };
 }
 
-function runTest(){launchShortcut(shortcutURL({elimina:['test-dispensa'],crea:[{id:'test-dispensa',titolo:'Dispensa funziona',avviso:isoLocal(new Date(Date.now()+12e4))}]}))}
-// ---------- Guida alla configurazione dei promemoria ----------
-// Ogni passaggio: testo con le istruzioni e, se serve, l'azione come deve apparire in Comandi Rapidi.
-const DESC=`Crea un comando rapido chiamato Dispensa che riceve come input un testo JSON con due chiavi, «elimina» e «crea».
-1. Prendi dall'input l'elenco «elimina». Per ogni elemento, trova i promemoria le cui note contengono quell'elemento ed eliminali, senza chiedere conferma.
-2. Poi prendi dall'input l'elenco «crea». Ogni elemento è un dizionario con le chiavi «titolo», «avviso» e «id». Per ogni elemento aggiungi un nuovo promemoria nell'elenco Dispensa, con titolo uguale a «titolo», avviso alla data e all'ora indicate in «avviso» e note uguali a «id».
-Non mostrare messaggi e non chiedere nulla durante l'esecuzione.`;
-const FIXES=[
- 'Il comando deve chiamarsi Dispensa.',
- 'Crea i promemoria nell\u2019elenco Dispensa.',
- 'Imposta l\u2019avviso del promemoria alla data e all\u2019ora del valore «avviso».',
- 'Scrivi nelle note del promemoria il valore «id».',
- 'Prima di creare i promemoria, elimina quelli le cui note contengono gli elementi dell\u2019elenco «elimina», senza chiedere conferma.',
- 'Leggi l\u2019input come dizionario JSON.',
-];
-const CHECK=[
- ['Legge dall\u2019input l\u2019elenco «elimina»',''],
- ['Ripete per ogni elemento: trova i promemoria con quelle note e li elimina','in una ripetizione'],
- ['Legge dall\u2019input l\u2019elenco «crea»',''],
- ['Ripete per ogni elemento: aggiunge un promemoria in «Dispensa» con titolo, avviso e note','in una ripetizione'],
-];
-const COPYT=(label,text)=>`<button class="copy" data-x="copy" data-v="${esc(text)}" data-l="${esc(label)}">${esc(label)}</button>`;
-const OB_STEPS=[
- {h:'Controlla di avere tutto',
-  b:`<ol class="sub"><li>iOS 27 o successivo: <b>Impostazioni › Generali › Info › Versione iOS</b>.</li><li>Apple Intelligence attiva: <b>Impostazioni › Apple Intelligence e Siri</b>.</li></ol>
-  <p class="mut">La guida usa la funzione «Descrivi un comando rapido» di iOS 27: scrivi cosa deve fare il comando e Comandi Rapidi lo costruisce da solo. Su iPhone 17 è disponibile.</p>`},
- {h:'Crea l\u2019elenco nei Promemoria',
-  b:`<ol class="sub"><li>Apri l'app <b>Promemoria</b>.</li><li>Tocca <b>Aggiungi elenco</b> e chiamalo <code>Dispensa</code>.</li><li>Conferma con <b>Fine</b>.</li></ol>${COPYT('Copia «Dispensa»','Dispensa')}`},
- {h:'Copia la descrizione',
-  b:`<p>Tocca il pulsante qui sotto: copia il testo che spiega a Comandi Rapidi cosa deve fare il comando.</p>
-  <div class="desc">${esc(DESC).replace(/\n/g,'<br>')}</div>${COPYT('Copia la descrizione',DESC)}`},
- {h:'Fai creare il comando',
-  b:`<ol class="sub"><li>Apri l'app <b>Comandi Rapidi</b> e tocca <b>+</b>.</li><li>Compare la richiesta di descrivere il comando: tieni premuto nel campo di testo, tocca <b>Incolla</b> e invia.</li><li>Aspetta che Comandi Rapidi mostri l'elenco delle azioni.</li></ol>
-  <p class="mut">Se dopo + si apre direttamente l'elenco delle azioni vuoto, Apple Intelligence non è attiva: torna al passaggio 1.</p>`},
- {h:'Controlla cosa ha creato',
-  b:`<p>Scorri le azioni del comando. Le parole possono essere un po' diverse, ma la sostanza deve essere questa:</p>
-  <ol class="sub checks">${CHECK.map(([t])=>`<li>${t}</li>`).join('')}</ol>
-  <p>Controlla anche che il comando si chiami <b>Dispensa</b>, con la D maiuscola.</p>`},
- {h:'Correggi, se serve',
-  b:`<p>Se qualcosa manca o è diverso, usa <b>Descrivi una modifica</b> in Comandi Rapidi e incolla la frase giusta. Una frase per volta, poi ricontrolla.</p>
-  <div class="fixes">${FIXES.map(f=>`<div class="fix"><span>${esc(f)}</span>${COPYT('Copia',f)}</div>`).join('')}</div>
-  <p class="mut">Se è tutto giusto, salta questo passaggio.</p>`},
-];
+// ---------- Notifiche di scadenza (Web Push tramite il server Cloudflare) ----------
+const PUSH_DEFAULT='';
+const pushServer=()=>(S.set.server||PUSH_DEFAULT).trim().replace(/\/+$/,'');
+const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const ub64u=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const b=atob(s),o=new Uint8Array(b.length);for(let i=0;i<b.length;i++)o[i]=b.charCodeAt(i);return o};
+async function pushSub(){if(!pushSupported())return null;const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
+async function pushEnable(){
+ if(!standalone)throw new Error('standalone');
+ if(!pushSupported())throw new Error('unsupported');
+ const srv=pushServer();if(!srv)throw new Error('server');
+ const perm=await Notification.requestPermission();
+ if(perm!=='granted')throw new Error('permission');
+ const reg=await navigator.serviceWorker.ready;
+ const r=await fetch(srv+'/vapid');if(!r.ok)throw new Error('vapid');
+ const{publicKey}=await r.json();
+ let sub=await reg.pushManager.getSubscription();
+ if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ub64u(publicKey)});
+ S.set.push='on';S.pushSig='';save();
+ await pushSync(true);
+}
+// Gli avvisi da mandare: qualche giorno prima (se impostato) e il giorno della scadenza.
+function pushItems(){
+ const out=[],[h,m]=(S.set.time||'09:00').split(':').map(Number),now=Date.now();
+ for(const p of S.products){
+  const e=effExp(p);if(!e)continue;
+  const where=LOCL[p.loc].toLowerCase(),op=byOpening(p);
+  const dateTxt=parse(e).toLocaleDateString('it-IT',{day:'numeric',month:'long'});
+  const day=parse(e);day.setHours(h,m,0,0);
+  const before=S.set.before||0;
+  if(before>0){const d=parse(e);d.setDate(d.getDate()-before);d.setHours(h,m,0,0);
+   if(d.getTime()>now)out.push({id:p.id+'-b',at:d.getTime(),title:`${p.name} ${op?'va consumato entro':'scade tra'} ${gg(before)}`,body:`${op?'Aperto, in':'In'} ${where}: ${op?'da consumare entro il':'scadenza il'} ${dateTxt}.`})}
+  if(day.getTime()>now)out.push({id:p.id+'-d',at:day.getTime(),title:`${p.name} ${op?'va consumato oggi':'scade oggi'}`,body:`Lo trovi in ${where}. Usalo oggi!`});
+ }
+ return out;
+}
+let pushT;
+function pushSyncSoon(){if(S.set.push!=='on')return;clearTimeout(pushT);pushT=setTimeout(()=>pushSync().catch(()=>{}),1200)}
+async function pushSync(force){
+ if(S.set.push!=='on')return;
+ const srv=pushServer(),sub=await pushSub();if(!srv||!sub)return;
+ const items=pushItems(),sig=JSON.stringify(items);
+ if(!force&&sig===S.pushSig)return;
+ const r=await fetch(srv+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub.toJSON(),items})});
+ if(r.ok){S.pushSig=sig;save()}
+}
+async function pushOff(){
+ try{const srv=pushServer(),sub=await pushSub();
+  if(srv&&sub)await fetch(srv+'/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub.toJSON(),items:[]})});
+ }catch(e){}
+ S.set.push='off';S.pushSig='';save();
+}
+async function pushTest(){
+ const srv=pushServer(),sub=await pushSub();if(!srv||!sub)return{ok:false,error:'not-subscribed'};
+ const r=await fetch(srv+'/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub.toJSON()})});
+ return r.json().catch(()=>({ok:false,status:r.status}));
+}
+function pushErr(err){
+ const m=String(err&&err.message||err);
+ if(m==='standalone')return'Apri Dispensa dall\u2019icona sulla schermata Home: le notifiche funzionano solo da lì, non da Safari.';
+ if(m==='permission')return'Il permesso per le notifiche è negato. Vai in Impostazioni dell\u2019iPhone › Notifiche › Dispensa e attiva «Consenti notifiche», poi riprova.';
+ if(m==='server')return'Manca l\u2019indirizzo del server: inseriscilo in Impostazioni › Server.';
+ if(m==='unsupported')return'Questo iPhone non supporta le notifiche delle web app: serve iOS 16.4 o successivo.';
+ return'Non riesco a contattare il server. Controlla la connessione e l\u2019indirizzo del server in Impostazioni, poi riprova.';
+}
+// Elimina un'ultima volta, tramite Comandi Rapidi, i promemoria creati con il vecchio metodo.
+function remOff(){
+ const ids=[...new Set(S.products.map(p=>p.id).concat(Object.keys(S.remQ||{}),['test-dispensa']))];
+ S.set.rem='off';S.remQ={};S.products.forEach(p=>delete p.remSig);save();
+ sendShortcut({elimina:ids,crea:[]});
+}
+
 function onboard(){
- S.set.remAsked=true;save();
- openSheet(`<div class="nav"><button data-x="later">Non ora</button><h2>Promemoria</h2><span style="width:60px"></span></div>
+ S.set.remAsked=true;S.set.pushAsked=true;save();
+ openSheet(`<div class="nav"><button data-x="later">Non ora</button><h2>Notifiche</h2><span style="width:60px"></span></div>
  <div class="view ob" id="ob"></div>`);
  const ob=$('ob');
- const intro=()=>{ob.innerHTML=`
-  <div class="obhero"><span class="obic">${ICONS.milk}</span><span class="obbell"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></span></div>
-  <h3>Vuoi un promemoria prima che i tuoi prodotti scadano?</h3>
-  <p>Dispensa può creare un avviso nell'app <b>Promemoria</b> dell'iPhone per ogni prodotto. Arriva anche ad app chiusa e si aggiorna da solo quando apri, finisci o elimini qualcosa.</p>
-  <p class="mut">Si configura una volta sola con l'app <b>Comandi Rapidi</b>, in circa 5 minuti: copi una descrizione e Comandi Rapidi crea il comando per te. È gratis e i dati restano sul tuo iPhone.</p>
-  <button class="big-btn" data-x="go" data-i="0">Configura adesso</button>
+ const hero=`<div class="obhero"><span class="obic">${ICONS.milk}</span><span class="obbell"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></span></div>`;
+ const intro=()=>{ob.innerHTML=`${hero}
+  <h3>Vuoi una notifica prima che i tuoi prodotti scadano?</h3>
+  <p>Dispensa ti avvisa ${S.set.before?`${gg(S.set.before)} prima e `:''}il giorno della scadenza, alle ${S.set.time||'09:00'}, anche quando l'app è chiusa.</p>
+  <p class="mut">Tocca il pulsante e poi <b>Consenti</b>. Orario e giorni di anticipo li cambi quando vuoi in Impostazioni.</p>
+  <button class="big-btn" data-x="enable">Attiva le notifiche</button>
+  <p class="warn" id="oberr" hidden></p>
   <button class="lnk center" data-x="later">Più tardi, dalle Impostazioni</button>`};
- const step=i=>{const st=OB_STEPS[i],N=OB_STEPS.length;ob.scrollTop=0;
-  ob.innerHTML=`<div class="prog"><i style="width:${(i+1)/N*100}%"></i></div>
-  <p class="stepn">Passaggio ${i+1} di ${N}</p>
-  <h3>${st.h}</h3>
-  <div class="obb">${st.b}</div>
-  ${st.s?`<p class="mut small">In Comandi Rapidi deve apparire così:</p><div class="acts2">${st.s}</div>`:''}
-  ${st.a||''}
-  <div class="obnav"><button class="lnk" data-x="go" data-i="${i-1}">‹ Indietro</button>
-  <button class="big-btn" data-x="${i===N-1?'testpage':'go'}" data-i="${i+1}">${i===N-1?'Ho finito, proviamolo':'Fatto, avanti'}</button></div>
-  `};
- const testpage=()=>{ob.scrollTop=0;const n=S.products.filter(alertAt).length;ob.innerHTML=`
-  <div class="prog"><i style="width:100%"></i></div>
-  <h3>Proviamo il comando</h3>
-  <ol class="sub"><li>Tocca il pulsante qui sotto: si apre Comandi Rapidi ed esegue «Dispensa».</li><li>La prima volta iOS chiede il permesso di accedere ai Promemoria: tocca <b>Consenti sempre</b>. Se chiede anche di eliminare promemoria, scegli di nuovo <b>Consenti sempre</b>.</li><li>Torna qui con la freccia <b>‹ Dispensa</b> in alto a sinistra, oppure riaprendo l'app.</li><li>Apri l'elenco <b>Dispensa</b> nei Promemoria: deve esserci «Dispensa funziona», con un avviso tra 2 minuti.</li></ol>
-  <button class="big-btn" data-x="test">Esegui la prova</button>
-  <div id="obres"></div>
-  <button class="lnk center" data-x="go" data-i="${OB_STEPS.length-1}">‹ Torna ai passaggi</button>`;ob.dataset.n=n};
+ const done=()=>{ob.innerHTML=`${hero}
+  <h3>Notifiche attive</h3>
+  <p>Da ora Dispensa ti avvisa delle scadenze. Non devi fare altro: quando aggiungi, apri o elimini un prodotto, gli avvisi si aggiornano da soli.</p>
+  <button class="big-btn" data-x="test">Mandami una notifica di prova</button>
+  <p class="mut center" id="obtest">Arriva in pochi secondi. Per vederla come sulla schermata di blocco, torna alla schermata Home dopo averla chiesta.</p>
+  ${S.set.rem==='on'?`<div class="okbox" style="text-align:left"><b>I promemoria creati con Comandi Rapidi non servono più.</b>
+   <p class="mut" style="margin:6px 0 0">Per non ricevere avvisi doppi, eliminali: si aprirà Comandi Rapidi un'ultima volta.</p>
+   <button class="big-btn" data-x="remoff">Elimina i vecchi promemoria</button></div>`:''}
+  <button class="lnk center" data-x="close">Fine</button>`};
  intro();
- sheet.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset.x;
-  if(x==='later'){closeSheet();render(1)}
-  if(x==='go'){const i=+b.dataset.i;i<0?intro():step(i)}
-  if(x==='testpage')testpage();
-  if(x==='copy'){const v=b.dataset.v,l=b.dataset.l||b.textContent;try{navigator.clipboard.writeText(v).then(()=>{b.textContent='Copiato ✓';setTimeout(()=>b.textContent=l,1500)}).catch(()=>{})}catch(err){}}
-  if(x==='test'){runTest();const n=+ob.dataset.n||0;
-   $('obres').innerHTML=`<div class="okbox"><b>Hai trovato «Dispensa funziona» nei Promemoria?</b>
-    <button class="big-btn" data-x="ok">Sì, attiva i promemoria${n?` per ${n} prodotti`:''}</button>
-    <button class="lnk center" data-x="go" data-i="4">No, ricontrolliamo il comando</button></div>`}
-  if(x==='ok'){S.set.rem='on';const ps=S.products.filter(p=>effExp(p));S.remQ={};remSync(ps,'salva',`${ps.filter(alertAt).length} promemoria creati nell'elenco Dispensa`,true);closeSheet();ui.tab='set';render()}
+ sheet.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset.x;
+  if(x==='later'||x==='close'){closeSheet();render(1)}
+  if(x==='enable'){b.disabled=true;b.textContent='Attivo le notifiche…';
+   try{await pushEnable();done();render(1)}
+   catch(err){const p=$('oberr');p.textContent=pushErr(err);p.hidden=false;b.disabled=false;b.textContent='Riprova'}}
+  if(x==='test'){b.disabled=true;const r=await pushTest().catch(()=>({ok:false}));b.disabled=false;
+   $('obtest').textContent=r.ok?'Notifica inviata: dovrebbe arrivare tra pochi secondi.':'Invio non riuscito. Controlla l\u2019indirizzo del server in Impostazioni e riprova.'}
+  if(x==='remoff'){remOff();b.closest('.okbox').remove()}
  };
 }
 
@@ -783,12 +809,12 @@ function importData(f){
 const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 if(!standalone&&!sessionStorage.getItem('noinstall')&&/iPhone|iPad/.test(navigator.userAgent))$('install').hidden=false;
 $('installx').onclick=()=>{$('install').hidden=true;try{sessionStorage.setItem('noinstall','1')}catch(e){}};
-const _render=render;render=function(k){_render(k);try{const n=attention();n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.()}catch(e){}};
+const _render=render;render=function(k){_render(k);pushSyncSoon();try{const n=attention();n?navigator.setAppBadge?.(n):navigator.clearAppBadge?.()}catch(e){}};
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)render(1)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render(1);pushSync().catch(()=>{})}});
 
 render();
-setTimeout(()=>{if(!S.set.remAsked&&standalone)onboard()},800);
+setTimeout(()=>{if(!S.set.pushAsked&&standalone&&pushServer()&&S.set.push!=='on')onboard()},800);
 }
 
 </script>
