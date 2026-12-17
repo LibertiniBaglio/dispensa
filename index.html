@@ -116,7 +116,9 @@ body{overscroll-behavior:none}
 .checks li{margin-bottom:8px}
 .obnav{display:flex;align-items:center;gap:10px;margin-top:8px}.obnav .lnk{width:auto;padding:12px 6px}.obnav .big-btn{flex:1;margin:0}
 
-.ban .ic{overflow:hidden;background:none}.ban .ic svg{width:100%;height:100%}
+.ban{position:absolute;left:16px;right:16px;top:auto;bottom:-160px;z-index:30;background:light-dark(#1f2a24,#3a3a3c);color:#fff;border-radius:14px;padding:11px 14px;display:flex;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:bottom .35s cubic-bezier(.2,.8,.2,1);cursor:pointer;font-size:14px}
+.ban.on{bottom:calc(96px + env(safe-area-inset-bottom))}
+.ban b{display:block;font-size:14px}.ban span{font-size:14px;opacity:.85}
 .tx{flex:1}
 .nm{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .op{font-size:11px;font-weight:600;color:var(--blu);background:color-mix(in srgb,var(--blu) 15%,transparent);border-radius:8px;padding:0 5px;margin-left:4px;vertical-align:2px}
@@ -185,12 +187,6 @@ body{overscroll-behavior:none}
 .spin{position:absolute;inset:0;display:none;place-items:center;z-index:20}
 .spin.on{display:grid}
 .spin div{background:color-mix(in srgb,var(--cell) 90%,transparent);backdrop-filter:blur(10px);border-radius:14px;padding:20px 24px;font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.2)}
-.ban{position:absolute;left:10px;right:10px;top:-120px;z-index:30;background:color-mix(in srgb,var(--cell) 88%,transparent);backdrop-filter:blur(20px);border-radius:20px;padding:12px 14px;display:flex;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);transition:top .45s cubic-bezier(.2,.8,.2,1);cursor:pointer}
-.ban.on{top:calc(env(safe-area-inset-top) + 6px)}
-.ban .ic{width:38px;height:38px;border-radius:9px;flex:none;background:linear-gradient(#47bd72,#5f9059);display:grid;place-items:center;font-size:20px}
-.ban b{font-size:14px;display:block}
-.ban span{font-size:14px}
-.ban i{font-style:normal;font-size:12px;color:var(--mut);float:right}
 .add{display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;min-height:46px}
 .add input{flex:1;border:0;background:none;outline:0;font-size:16px;padding:12px 0}
 .chk{border:0;background:none;padding:0;width:28px;height:28px;cursor:pointer;flex:none}
@@ -428,7 +424,7 @@ function render(keepScroll){
 // ---------- Azioni ----------
 const find=id=>S.products.find(p=>p.id===id);
 function toShop(name,cat){if(!S.shop.some(i=>!i.done&&i.name.toLowerCase()===name.toLowerCase()))S.shop.push({id:uid(),name,cat,done:false})}
-function del(id){const p=find(id);if(p)remSync([p],'elimina',`Promemoria di «${p.name}» rimosso`);S.products=S.products.filter(x=>x.id!==id)}
+function del(id){const p=find(id);if(p)remSync([p],'elimina');S.products=S.products.filter(x=>x.id!==id)}
 // ---------- Promemoria tramite Comandi ----------
 function alertAt(p){
  const e=effExp(p);if(!e)return null;
@@ -444,7 +440,7 @@ function shortcutURL(data){return'shortcuts://run-shortcut?name=Dispensa&input=t
 function launchShortcut(url){save();setTimeout(()=>{location.href=url},msg_delay)}
 const msg_delay=700;
 const remTitle=p=>`${p.name}: ${byOpening(p)?'da consumare entro':'scade il'} ${fmtD(effExp(p)||iso(today()))}`;
-function sendShortcut(data,msg){if(msg)banner('Promemoria',msg);launchShortcut(shortcutURL(data))}
+function sendShortcut(data){launchShortcut(shortcutURL(data))}
 // Le modifiche ai promemoria si accumulano e partono verso Comandi Rapidi tutte insieme,
 // con un solo passaggio dall'app (oppure subito, se attivi «Aggiorna subito»).
 const remQ=()=>S.remQ||(S.remQ={});
@@ -460,7 +456,7 @@ function remSync(ps,azione,msg,force){
  });
  if(!n){save();return''}
  if(S.set.remAuto||force)remFlush(msg);
- else{save();if(msg)banner('Promemoria in attesa',`${msg}. Tocca «Aggiorna» in basso quando hai finito.`)}
+ else save();
 }
 function remFlush(msg){
  const q=remQ(),ids=Object.keys(q);if(!ids.length)return;
@@ -472,7 +468,7 @@ function remMsg(p){const a=alertAt(p);return a?`Promemoria per «${p.name}»: ${
 function fin(id){const p=find(id);if(p){toShop(p.name,p.cat);del(id)}}
 function use(id){const p=find(id);if(!p)return;p.qty-=1;if(p.qty<=0)fin(id)}
 function openIt(id){const p=find(id);if(!p)return;p.open=true;p.openedAt=iso(today());if(p.openDays==null)p.openDays=defOpenDays(p.name,p.cat);
- if(S.set.rem==='on'){remSync([p],'salva',remMsg(p));return}
+ if(S.set.rem==='on')remSync([p],'salva');
  toast(p.openDays>0?`${p.name}: da consumare entro ${fmtD(effExp(p))}`:`${p.name} segnato come aperto. La scadenza non cambia.`)}
 
 // ---------- Swipe ----------
@@ -616,7 +612,7 @@ function form(p,pre={},onSaved){
   if(x==='save'&&!sv.disabled){
    const o=p||{id:uid(),added:Date.now()},c=cur();
    Object.assign(o,{name:c.name.trim(),brand:$('f-brand').value.trim(),code:$('f-code').value.trim(),qty:Math.max(0,+$('f-qty').value||0),unit:$('f-unit').value,loc,cat:c.cat,icon,exp:c.exp||null,open:c.open,openedAt:c.open?(c.openedAt||iso(today())):null,openDays:oDays,notes:$('f-notes').value.trim()});
-   if(!p)S.products.push(o);onSaved?.();remSync([o],'salva',remMsg(o));closeSheet();render(1);
+   if(!p)S.products.push(o);onSaved?.();remSync([o],'salva');closeSheet();render(1);
   }
  };
 }
@@ -763,7 +759,7 @@ async function afterScan(code){
 let banT;
 function banner(title,text,go){
  const ban=$('ban');
- ban.innerHTML=`<div class="ic">${IC.app}</div><div style="flex:1"><i>adesso</i><b>${esc(title)}</b><span>${esc(text)}</span></div>`;
+ ban.innerHTML=`<div style="flex:1"><b>${esc(title)}</b><span>${esc(text)}</span></div>`;
  ban.classList.add('on');clearTimeout(banT);banT=setTimeout(()=>ban.classList.remove('on'),4500);
  ban.onclick=()=>{ban.classList.remove('on');if(go){ui.tab='exp';closeSheet();render()}};
 }
