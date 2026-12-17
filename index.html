@@ -110,6 +110,10 @@ body{overscroll-behavior:none}
 .act.end{color:var(--mut);font-weight:600;font-size:13px;padding:7px 12px}
 .acth{font-weight:700;margin-bottom:2px}
 .actr{display:flex;gap:8px;color:var(--mut);font-size:13px}.actr b{color:var(--blu);font-weight:600}
+.desc{background:var(--cell);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;margin:6px 0 10px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.fixes{display:grid;gap:8px;margin:8px 0}
+.fix{display:flex;gap:10px;align-items:center;background:var(--cell);border-radius:12px;padding:10px 12px;font-size:14px}.fix span{flex:1}.fix .copy{margin:0;flex:none}
+.chk li{margin-bottom:8px}
 .obnav{display:flex;align-items:center;gap:10px;margin-top:8px}.obnav .lnk{width:auto;padding:12px 6px}.obnav .big-btn{flex:1;margin:0}
 
 .ban .ic{overflow:hidden;background:none}.ban .ic svg{width:100%;height:100%}
@@ -597,49 +601,45 @@ function form(p,pre={},onSaved){
 function runTest(){launchShortcut(shortcutURL({elimina:['test-dispensa'],crea:[{id:'test-dispensa',titolo:'Dispensa funziona',avviso:isoLocal(new Date(Date.now()+12e4))}]}))}
 // ---------- Guida alla configurazione dei promemoria ----------
 // Ogni passaggio: testo con le istruzioni e, se serve, l'azione come deve apparire in Comandi Rapidi.
-const A=(name,rows,indent)=>`<div class="act${indent?' in':''}"><div class="acth">${name}</div>${rows.map(([k,v])=>`<div class="actr"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
-const LOOP_END='<div class="act end">Interrompi ripetizione</div>';
-const LOOP_END2='<div class="act end">Interrompi ripetizione</div>';
-const COPY=w=>`<button class="copy" data-x="copy" data-v="${w}">Copia «${w}»</button>`;
+const DESC=`Crea un comando rapido chiamato Dispensa che riceve come input un testo JSON con due chiavi, «elimina» e «crea».
+1. Prendi dall'input l'elenco «elimina». Per ogni elemento, trova i promemoria le cui note contengono quell'elemento ed eliminali, senza chiedere conferma.
+2. Poi prendi dall'input l'elenco «crea». Ogni elemento è un dizionario con le chiavi «titolo», «avviso» e «id». Per ogni elemento aggiungi un nuovo promemoria nell'elenco Dispensa, con titolo uguale a «titolo», avviso alla data e all'ora indicate in «avviso» e note uguali a «id».
+Non mostrare messaggi e non chiedere nulla durante l'esecuzione.`;
+const FIXES=[
+ 'Il comando deve chiamarsi Dispensa.',
+ 'Crea i promemoria nell\u2019elenco Dispensa.',
+ 'Imposta l\u2019avviso del promemoria alla data e all\u2019ora del valore «avviso».',
+ 'Scrivi nelle note del promemoria il valore «id».',
+ 'Prima di creare i promemoria, elimina quelli le cui note contengono gli elementi dell\u2019elenco «elimina», senza chiedere conferma.',
+ 'Leggi l\u2019input come dizionario JSON.',
+];
+const CHECK=[
+ ['Legge dall\u2019input l\u2019elenco «elimina»',''],
+ ['Ripete per ogni elemento: trova i promemoria con quelle note e li elimina','in una ripetizione'],
+ ['Legge dall\u2019input l\u2019elenco «crea»',''],
+ ['Ripete per ogni elemento: aggiunge un promemoria in «Dispensa» con titolo, avviso e note','in una ripetizione'],
+];
+const COPYT=(label,text)=>`<button class="copy" data-x="copy" data-v="${esc(text)}" data-l="${esc(label)}">${esc(label)}</button>`;
 const OB_STEPS=[
+ {h:'Controlla di avere tutto',
+  b:`<ol class="sub"><li>iOS 27 o successivo: <b>Impostazioni › Generali › Info › Versione iOS</b>.</li><li>Apple Intelligence attiva: <b>Impostazioni › Apple Intelligence e Siri</b>.</li></ol>
+  <p class="mut">La guida usa la funzione «Descrivi un comando rapido» di iOS 27: scrivi cosa deve fare il comando e Comandi Rapidi lo costruisce da solo. Su iPhone 17 è disponibile.</p>`},
  {h:'Crea l\u2019elenco nei Promemoria',
-  b:`<ol class="sub"><li>Apri l'app <b>Promemoria</b>.</li><li>In basso a destra tocca <b>Aggiungi elenco</b>.</li><li>Come nome scrivi <code>Dispensa</code> e tocca <b>Fine</b>.</li></ol>${COPY('Dispensa')}`},
- {h:'Crea un comando vuoto',
-  b:`<ol class="sub"><li>Apri l'app <b>Comandi Rapidi</b> e vai nella scheda <b>Comandi rapidi</b>.</li><li>Tocca <b>+</b> in alto a destra: si apre un comando nuovo.</li><li>Tocca il nome in alto, poi <b>Rinomina</b>, scrivi <code>Dispensa</code> e conferma.</li></ol>${COPY('Dispensa')}
-  <p class="warn">Il nome deve essere esattamente <b>Dispensa</b>, con la D maiuscola: è così che l'app trova il comando.</p>`},
- {h:'Azione 1 di 8',
-  b:`<ol class="sub"><li>In basso tocca <b>Cerca azioni</b> e scrivi <code>valore dizionario</code>.</li><li>Tocca <b>Ottieni valore dizionario</b>.</li><li>Nell'azione tocca la parola <b>Chiave</b> e scrivi <code>elimina</code>.</li><li>Tocca la parola <b>Dizionario</b> e scegli <b>Input comando rapido</b>.</li></ol>${COPY('elimina')}`,
-  s:A('Ottieni valore dizionario',[['Chiave','elimina'],['Dizionario','Input comando rapido']])},
- {h:'Azione 2 di 8',
-  b:`<ol class="sub"><li>Tocca <b>Cerca azioni</b>, scrivi <code>ripeti</code> e scegli <b>Ripeti con ogni</b>.</li><li>Compaiono due blocchi: <b>Ripeti con ogni</b> e, sotto, <b>Interrompi ripetizione</b>.</li><li>Controlla che accanto a «Ripeti con ogni elemento in» ci sia <b>Valore dizionario</b>. Se c'è scritto altro, toccalo e scegli <b>Valore dizionario</b>.</li></ol>`,
-  s:A('Ottieni valore dizionario',[['Chiave','elimina']])+A('Ripeti con ogni',[['Elemento in','Valore dizionario']])+LOOP_END},
- {h:'Azione 3 di 8',
-  b:`<ol class="sub"><li>Cerca <code>trova promemoria</code> e tocca <b>Trova promemoria</b> (in alcune versioni si chiama «Cerca promemoria»).</li><li>L'azione finisce in fondo: <b>tienila premuta e trascinala in mezzo</b>, tra «Ripeti con ogni» e «Interrompi ripetizione».</li><li>Tocca <b>Aggiungi filtro</b>, poi tocca il primo campo del filtro e scegli <b>Note</b>.</li><li>Come condizione scegli <b>contiene</b>.</li><li>Tocca il campo del valore e, nella barra sopra la tastiera, scegli la variabile <b>Ripeti elemento</b>.</li></ol>`,
-  s:A('Ripeti con ogni',[['Elemento in','Valore dizionario']])+A('Trova promemoria',[['Filtro','Note contiene Ripeti elemento']],1)+LOOP_END},
- {h:'Azione 4 di 8',
-  b:`<ol class="sub"><li>Cerca <code>rimuovi promemoria</code> e tocca <b>Rimuovi promemoria</b> (se non la trovi, scrivi solo <code>promemoria</code> e scegli quella che elimina o rimuove).</li><li>Trascinala sotto «Trova promemoria», sempre <b>prima</b> di «Interrompi ripetizione».</li><li>Deve agire su <b>Promemoria</b>, cioè il risultato di «Trova promemoria»: di solito è già impostato così.</li></ol>`,
-  s:A('Ripeti con ogni',[['Elemento in','Valore dizionario']])+A('Trova promemoria',[['Filtro','Note contiene Ripeti elemento']],1)+A('Rimuovi promemoria',[['Promemoria','Promemoria']],1)+LOOP_END},
- {h:'Azione 5 di 8',
-  b:`<p>Ora la seconda parte, che crea gli avvisi. Da qui in poi le azioni vanno <b>sotto</b> «Interrompi ripetizione».</p><ol class="sub"><li>Aggiungi di nuovo <b>Ottieni valore dizionario</b>.</li><li>Chiave: <code>crea</code>.</li><li>Dizionario: <b>Input comando rapido</b>.</li></ol>${COPY('crea')}`,
-  s:LOOP_END+A('Ottieni valore dizionario',[['Chiave','crea'],['Dizionario','Input comando rapido']])},
- {h:'Azione 6 di 8',
-  b:`<ol class="sub"><li>Aggiungi un altro <b>Ripeti con ogni</b>, in fondo.</li><li>Controlla che ripeta su <b>Valore dizionario</b>: quello appena creato con la chiave «crea».</li></ol>`,
-  s:A('Ottieni valore dizionario',[['Chiave','crea']])+A('Ripeti con ogni',[['Elemento in','Valore dizionario']])+LOOP_END2},
- {h:'Azione 7 di 8',
-  b:`<p>Dentro questa seconda ripetizione leggi i tre dati di ogni prodotto. Per ognuno aggiungi due azioni e trascinale prima di «Interrompi ripetizione»:</p>
-  <ol class="sub"><li><b>Ottieni valore dizionario</b> con chiave <code>titolo</code> e dizionario <b>Ripeti elemento</b>.</li><li>Subito dopo <b>Imposta variabile</b> (cerca <code>imposta variabile</code>): nome <code>Titolo</code>, valore <b>Valore dizionario</b>.</li></ol>
-  <p>Ripeti le stesse due azioni con:</p>
-  <ol class="sub"><li>chiave <code>avviso</code> e variabile <code>Avviso</code>;</li><li>chiave <code>id</code> e variabile <code>Codice</code>.</li></ol>
-  <div class="copies">${COPY('titolo')}${COPY('avviso')}${COPY('id')}</div>`,
-  s:A('Ripeti con ogni',[['Elemento in','Valore dizionario']])+A('Ottieni valore dizionario',[['Chiave','titolo'],['Dizionario','Ripeti elemento']],1)+A('Imposta variabile',[['Nome','Titolo']],1)+A('Ottieni valore dizionario',[['Chiave','avviso'],['Dizionario','Ripeti elemento']],1)+A('Imposta variabile',[['Nome','Avviso']],1)+A('Ottieni valore dizionario',[['Chiave','id'],['Dizionario','Ripeti elemento']],1)+A('Imposta variabile',[['Nome','Codice']],1)+LOOP_END2},
- {h:'Azione 8 di 8',
-  b:`<ol class="sub"><li>Cerca <code>nuovo promemoria</code> e tocca <b>Aggiungi nuovo promemoria</b>. Trascinala dopo l'ultima «Imposta variabile», prima di «Interrompi ripetizione».</li><li>Al posto del testo del promemoria inserisci la variabile <b>Titolo</b>.</li><li>Come elenco scegli <b>Dispensa</b>.</li><li>Tocca la freccia <b>›</b> sull'azione per vedere tutte le opzioni. In <b>Avviso</b> scegli <b>A una data</b> e come data inserisci la variabile <b>Avviso</b>.</li><li>In <b>Note</b> inserisci la variabile <b>Codice</b>: serve all'app per ritrovare e aggiornare il promemoria.</li></ol>`,
-  s:A('Aggiungi nuovo promemoria',[['Promemoria','Titolo'],['Elenco','Dispensa'],['Avviso','A una data: Avviso'],['Note','Codice']],1)+LOOP_END2},
- {h:'Controlla il comando completo',
-  b:`<p>Il comando completo deve avere questo ordine. Gli elementi rientrati sono quelli dentro le ripetizioni.</p>`,
-  s:A('Ottieni valore dizionario',[['Chiave','elimina']])+A('Ripeti con ogni',[['Elemento in','Valore dizionario']])+A('Trova promemoria',[['Filtro','Note contiene Ripeti elemento']],1)+A('Rimuovi promemoria',[['Promemoria','Promemoria']],1)+LOOP_END
-   +A('Ottieni valore dizionario',[['Chiave','crea']])+A('Ripeti con ogni',[['Elemento in','Valore dizionario']])+A('Ottieni valore dizionario → Imposta variabile',[['','titolo → Titolo'],['','avviso → Avviso'],['','id → Codice']],1)+A('Aggiungi nuovo promemoria',[['Promemoria','Titolo · elenco Dispensa'],['Avviso / Note','Avviso / Codice']],1)+LOOP_END2,
-  a:`<p class="mut">Se è tutto uguale, tocca <b>Fine</b> in alto a destra in Comandi Rapidi e torna qui.</p>`},
+  b:`<ol class="sub"><li>Apri l'app <b>Promemoria</b>.</li><li>Tocca <b>Aggiungi elenco</b> e chiamalo <code>Dispensa</code>.</li><li>Conferma con <b>Fine</b>.</li></ol>${COPYT('Copia «Dispensa»','Dispensa')}`},
+ {h:'Copia la descrizione',
+  b:`<p>Tocca il pulsante qui sotto: copia il testo che spiega a Comandi Rapidi cosa deve fare il comando.</p>
+  <div class="desc">${esc(DESC).replace(/\n/g,'<br>')}</div>${COPYT('Copia la descrizione',DESC)}`},
+ {h:'Fai creare il comando',
+  b:`<ol class="sub"><li>Apri l'app <b>Comandi Rapidi</b> e tocca <b>+</b>.</li><li>Compare la richiesta di descrivere il comando: tieni premuto nel campo di testo, tocca <b>Incolla</b> e invia.</li><li>Aspetta che Comandi Rapidi mostri l'elenco delle azioni.</li></ol>
+  <p class="mut">Se dopo + si apre direttamente l'elenco delle azioni vuoto, Apple Intelligence non è attiva: torna al passaggio 1.</p>`},
+ {h:'Controlla cosa ha creato',
+  b:`<p>Scorri le azioni del comando. Le parole possono essere un po' diverse, ma la sostanza deve essere questa:</p>
+  <ol class="sub chk">${CHECK.map(([t])=>`<li>${t}</li>`).join('')}</ol>
+  <p>Controlla anche che il comando si chiami <b>Dispensa</b>, con la D maiuscola.</p>`},
+ {h:'Correggi, se serve',
+  b:`<p>Se qualcosa manca o è diverso, usa <b>Descrivi una modifica</b> in Comandi Rapidi e incolla la frase giusta. Una frase per volta, poi ricontrolla.</p>
+  <div class="fixes">${FIXES.map(f=>`<div class="fix"><span>${esc(f)}</span>${COPYT('Copia',f)}</div>`).join('')}</div>
+  <p class="mut">Se è tutto giusto, salta questo passaggio.</p>`},
 ];
 function onboard(){
  S.set.remAsked=true;save();
@@ -650,7 +650,7 @@ function onboard(){
   <div class="obhero"><span class="obic">${ICONS.milk}</span><span class="obbell"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg></span></div>
   <h3>Vuoi un promemoria prima che i tuoi prodotti scadano?</h3>
   <p>Dispensa può creare un avviso nell'app <b>Promemoria</b> dell'iPhone per ogni prodotto. Arriva anche ad app chiusa e si aggiorna da solo quando apri, finisci o elimini qualcosa.</p>
-  <p class="mut">Si configura una volta sola con l'app <b>Comandi Rapidi</b>, in circa 10 minuti. Ti guido un passaggio alla volta. È gratis e i dati restano sul tuo iPhone.</p>
+  <p class="mut">Si configura una volta sola con l'app <b>Comandi Rapidi</b>, in circa 5 minuti: copi una descrizione e Comandi Rapidi crea il comando per te. È gratis e i dati restano sul tuo iPhone.</p>
   <button class="big-btn" data-x="go" data-i="0">Configura adesso</button>
   <button class="lnk center" data-x="later">Più tardi, dalle Impostazioni</button>`};
  const step=i=>{const st=OB_STEPS[i],N=OB_STEPS.length;ob.scrollTop=0;
@@ -662,11 +662,11 @@ function onboard(){
   ${st.a||''}
   <div class="obnav"><button class="lnk" data-x="go" data-i="${i-1}">‹ Indietro</button>
   <button class="big-btn" data-x="${i===N-1?'testpage':'go'}" data-i="${i+1}">${i===N-1?'Ho finito, proviamolo':'Fatto, avanti'}</button></div>
-  <p class="mut small center">Un nome è diverso sul tuo iPhone? Cerca la parola principale (per esempio «promemoria» o «dizionario») e scegli l'azione più simile.</p>`};
+  `};
  const testpage=()=>{ob.scrollTop=0;const n=S.products.filter(alertAt).length;ob.innerHTML=`
   <div class="prog"><i style="width:100%"></i></div>
   <h3>Proviamo il comando</h3>
-  <ol class="sub"><li>Tocca il pulsante qui sotto: si apre Comandi Rapidi ed esegue «Dispensa».</li><li>La prima volta iOS chiede il permesso di accedere ai Promemoria: tocca <b>Consenti sempre</b>.</li><li>Torna qui con la freccia <b>‹ Dispensa</b> in alto a sinistra, oppure riaprendo l'app.</li><li>Apri l'elenco <b>Dispensa</b> nei Promemoria: deve esserci «Dispensa funziona», con un avviso tra 2 minuti.</li></ol>
+  <ol class="sub"><li>Tocca il pulsante qui sotto: si apre Comandi Rapidi ed esegue «Dispensa».</li><li>La prima volta iOS chiede il permesso di accedere ai Promemoria: tocca <b>Consenti sempre</b>. Se chiede anche di eliminare promemoria, scegli di nuovo <b>Consenti sempre</b>.</li><li>Torna qui con la freccia <b>‹ Dispensa</b> in alto a sinistra, oppure riaprendo l'app.</li><li>Apri l'elenco <b>Dispensa</b> nei Promemoria: deve esserci «Dispensa funziona», con un avviso tra 2 minuti.</li></ol>
   <button class="big-btn" data-x="test">Esegui la prova</button>
   <div id="obres"></div>
   <button class="lnk center" data-x="go" data-i="${OB_STEPS.length-1}">‹ Torna ai passaggi</button>`;ob.dataset.n=n};
@@ -675,11 +675,11 @@ function onboard(){
   if(x==='later'){closeSheet();render(1)}
   if(x==='go'){const i=+b.dataset.i;i<0?intro():step(i)}
   if(x==='testpage')testpage();
-  if(x==='copy'){const v=b.dataset.v;try{navigator.clipboard.writeText(v).then(()=>{b.textContent='Copiato ✓';setTimeout(()=>b.textContent=`Copia «${v}»`,1500)})}catch(err){}}
+  if(x==='copy'){const v=b.dataset.v,l=b.dataset.l||b.textContent;try{navigator.clipboard.writeText(v).then(()=>{b.textContent='Copiato ✓';setTimeout(()=>b.textContent=l,1500)}).catch(()=>{})}catch(err){}}
   if(x==='test'){runTest();const n=+ob.dataset.n||0;
    $('obres').innerHTML=`<div class="okbox"><b>Hai trovato «Dispensa funziona» nei Promemoria?</b>
     <button class="big-btn" data-x="ok">Sì, attiva i promemoria${n?` per ${n} prodotti`:''}</button>
-    <button class="lnk center" data-x="go" data-i="2">No, ricontrolliamo le azioni</button></div>`}
+    <button class="lnk center" data-x="go" data-i="4">No, ricontrolliamo il comando</button></div>`}
   if(x==='ok'){S.set.rem='on';const ps=S.products.filter(p=>effExp(p));remSync(ps,'salva',`${ps.filter(alertAt).length} promemoria creati nell'elenco Dispensa`);closeSheet();ui.tab='set';render()}
  };
 }
